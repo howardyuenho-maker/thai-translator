@@ -3,7 +3,7 @@
   "short_name": "泰文翻译",
   "icons": [
     {
-      "src": "apple-touch-icon.png",
+      "src": "apple-touch-icon.png?v=2",
       "sizes": "180x180",
       "type": "image/png"
     }
