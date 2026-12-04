@@ -24,10 +24,15 @@
   .bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:12px 16px; border-top:1px solid var(--line); }
   .grow { flex:1; }
   .hint { font-size:12px; color:var(--muted); }
-  @media (max-width:480px) { .hint { visibility:hidden; } }
+  .actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-left:auto; }
+  #status:empty { display:none; }
+  @media (max-width:480px) {
+    .hint { display:none; }
+    #status:not(:empty) { flex-basis:100%; text-align:right; }
+  }
   button { font:inherit; border:0; cursor:pointer; background:transparent; color:var(--text); }
   .go { background:var(--accent); color:var(--accent-ink); font-size:18px; font-weight:600; padding:14px 36px; min-height:52px; border-radius:999px; }
-  .reset { background:var(--soft); color:var(--text); font-size:18px; font-weight:500; padding:14px 26px; min-height:52px; border-radius:999px; display:inline-flex; align-items:center; gap:6px; }
+  .reset, .paste { background:var(--soft); color:var(--text); font-size:18px; font-weight:500; padding:14px 26px; min-height:52px; border-radius:999px; display:inline-flex; align-items:center; gap:6px; }
   .reset svg { width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; }
   .go:disabled { opacity:.4; cursor:default; }
   .result { padding:20px; border-top:1px solid var(--line); display:none; }
@@ -59,10 +64,13 @@
   <div class="card">
     <textarea id="in" placeholder="输入中文、英文或泰文…"></textarea>
     <div class="bar">
+      <button class="paste" id="paste">贴上</button>
       <span class="hint grow">Ctrl / ⌘ + Enter</span>
       <span id="status"></span>
-      <button class="reset" id="clear" title="重设"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>重设</button>
-      <button class="go" id="go">翻译</button>
+      <div class="actions">
+        <button class="reset" id="clear" title="重设"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>重设</button>
+        <button class="go" id="go">翻译</button>
+      </div>
     </div>
     <div class="result" id="result">
       <div id="th"></div>
@@ -172,6 +180,22 @@ $("speak").onclick = () => {
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 };
 $("copy").onclick = async () => { await navigator.clipboard.writeText($("th").textContent); status.textContent = "已复制"; setTimeout(() => status.textContent = "", 1500); };
+$("paste").onclick = async () => {
+  if (!navigator.clipboard || !navigator.clipboard.readText) {
+    status.textContent = "无法读取剪贴板，请长按输入框贴上";
+    input.focus();
+    return;
+  }
+  try {
+    const text = await navigator.clipboard.readText();
+    if (!text.trim()) { status.textContent = "剪贴板是空的"; input.focus(); return; }
+    input.value = text;
+    translate();
+  } catch (e) {
+    status.textContent = "无法读取剪贴板，请长按输入框贴上";
+    input.focus();
+  }
+};
 $("clear").onclick = () => { input.value = ""; show("", ""); status.textContent = ""; input.focus(); };
 $("go").onclick = translate;
 input.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); translate(); } });
