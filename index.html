@@ -28,7 +28,6 @@
   #status:empty { display:none; }
   @media (max-width:480px) {
     .hint { display:none; }
-    .actions { flex-basis:100%; }
     #status:not(:empty) { flex-basis:100%; text-align:right; }
   }
   button { font:inherit; border:0; cursor:pointer; background:transparent; color:var(--text); }
@@ -65,10 +64,10 @@
   <div class="card">
     <textarea id="in" placeholder="输入中文、英文或泰文…"></textarea>
     <div class="bar">
+      <button class="paste" id="paste">贴上</button>
       <span class="hint grow">Ctrl / ⌘ + Enter</span>
       <span id="status"></span>
       <div class="actions">
-        <button class="paste" id="paste">贴上</button>
         <button class="reset" id="clear" title="重设"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>重设</button>
         <button class="go" id="go">翻译</button>
       </div>
@@ -189,12 +188,9 @@ $("paste").onclick = async () => {
   }
   try {
     const text = await navigator.clipboard.readText();
-    if (!text) { status.textContent = "剪贴板是空的"; input.focus(); return; }
+    if (!text.trim()) { status.textContent = "剪贴板是空的"; input.focus(); return; }
     input.value = text;
-    status.textContent = "";
-    input.focus();
-    const end = input.value.length;
-    input.setSelectionRange(end, end);
+    translate();
   } catch (e) {
     status.textContent = "无法读取剪贴板，请长按输入框贴上";
     input.focus();
