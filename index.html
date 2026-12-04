@@ -43,9 +43,24 @@
   .icon { width:36px; height:36px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; }
   .icon:hover { background:var(--soft); }
   .icon svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-  .speed { display:inline-flex; background:var(--soft); border-radius:999px; padding:3px; }
-  .speed button { font-size:12px; padding:5px 11px; border-radius:999px; color:var(--muted); }
+  #speak { width:48px; height:48px; flex:0 0 auto; }
+  #speak svg { width:24px; height:24px; }
+  .speed { display:inline-flex; background:var(--soft); border-radius:999px; padding:2px; flex:0 0 auto; }
+  .speed button { font-size:15px; font-weight:500; line-height:1; height:44px; padding:0 11px; border-radius:999px; color:var(--muted); display:inline-flex; align-items:center; justify-content:center; }
   .speed button.on { background:var(--card); color:var(--text); box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  #tools { flex-wrap:nowrap; gap:6px; padding:10px 16px; }
+  #tools .grow { display:none; }
+  #tools #copy { margin-left:auto; flex:0 0 auto; }
+  @media (max-width:369px) {
+    #tools { padding:10px 10px; }
+  }
+  @media (max-width:359px) {
+    #tools { gap:4px; padding:8px 6px; }
+    .speed button { padding:0 8px; }
+  }
+  @media (max-width:329px) {
+    .speed button { padding:0 7px; }
+  }
   #status { font-size:12px; color:var(--muted); }
   details { margin-top:20px; }
   summary { cursor:pointer; font-size:13px; color:var(--muted); list-style:none; padding:4px 0; }
