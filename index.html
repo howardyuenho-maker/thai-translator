@@ -119,6 +119,37 @@ const isChinese = (s) => /[\u3400-\u9fff\uf900-\ufaff]/.test(s);
 const isThai = (s) => /[\u0E00-\u0E7F]/.test(s);
 let speakText = "";
 
+function cancelSpeech() {
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+}
+function speakCurrent() {
+  if (!("speechSynthesis" in window)) { status.textContent = "此浏览器不支持朗读"; return; }
+  const u = new SpeechSynthesisUtterance(speakText);
+  u.lang = "th-TH"; u.rate = rate;
+  const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith("th"));
+  if (v) u.voice = v;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+function speakTranslation() {
+  if (!speakText || !String(speakText).trim()) { cancelSpeech(); return; }
+  speakCurrent();
+  // iOS 在 cancel() 之后常把合成器停在 paused，紧接着 resume 才能把刚排队的结果读出来。
+  try { speechSynthesis.resume(); } catch (e) {}
+}
+// iOS Safari 会在 await 之后丢掉这次点击的用户手势，之后的 speechSynthesis.speak() 会被静默拦截。
+// 贴上必须在任何 await 之前，同步播放一段音量为 0 的极短语音来解锁；翻译成功后再朗读真正的结果。
+function unlockSpeech() {
+  if (!("speechSynthesis" in window)) return;
+  try {
+    const u = new SpeechSynthesisUtterance("\u200b");
+    u.volume = 0; u.lang = "th-TH"; u.rate = rate;
+    const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith("th"));
+    if (v) u.voice = v;
+    speechSynthesis.resume();
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+
 async function viaGoogle(text, sl, tl) {
   const r = await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl=" + sl + "&tl=" + tl + "&dt=t&q=" + encodeURIComponent(text));
   if (!r.ok) throw new Error(r.status);
@@ -145,26 +176,29 @@ function show(th, en, say) {
   $("tools").style.display = th ? "" : "none";
 }
 
-async function translate() {
+async function translate(opts) {
+  const autoSpeak = !!(opts && opts.autoSpeak);
   const text = input.value.trim();
-  if (!text) return;
+  if (!text) { if (autoSpeak) cancelSpeech(); return; }
   $("go").disabled = true; status.textContent = "翻译中…";
   if (isThai(text)) {
     const [zh, en2] = await Promise.all([tr(text, "th", "zh-TW"), tr(text, "th", "en")]);
     $("go").disabled = false;
-    if (!zh && !en2) { status.textContent = "翻译失败，请检查网络"; return; }
+    if (!zh && !en2) { status.textContent = "翻译失败，请检查网络"; if (autoSpeak) cancelSpeech(); return; }
     show(zh || en2, zh ? en2 : "", text); status.textContent = "";
     history = [{ src: text, th: zh || en2, en: zh ? en2 : "", say: text }, ...history.filter(h => h.src !== text)].slice(0, 20);
     localStorage.setItem("th-hist", JSON.stringify(history)); renderHist();
+    if (autoSpeak) speakTranslation();
     return;
   }
   const th = await tr(text, "auto", "th");
-  if (!th) { status.textContent = "翻译失败，请检查网络"; $("go").disabled = false; return; }
+  if (!th) { status.textContent = "翻译失败，请检查网络"; $("go").disabled = false; if (autoSpeak) cancelSpeech(); return; }
   show(th, ""); status.textContent = "生成英文对照…";
   const en = await tr(th, "th", "en");
   show(th, en); status.textContent = ""; $("go").disabled = false;
   history = [{ src: text, th, en }, ...history.filter(h => h.src !== text)].slice(0, 20);
   localStorage.setItem("th-hist", JSON.stringify(history)); renderHist();
+  if (autoSpeak) speakTranslation();
 }
 
 function renderHist() {
@@ -186,14 +220,7 @@ function setRate(r) {
 }
 document.querySelectorAll("#speed button").forEach(b => b.onclick = () => setRate(parseFloat(b.dataset.r)));
 
-$("speak").onclick = () => {
-  if (!("speechSynthesis" in window)) { status.textContent = "此浏览器不支持朗读"; return; }
-  const u = new SpeechSynthesisUtterance(speakText);
-  u.lang = "th-TH"; u.rate = rate;
-  const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith("th"));
-  if (v) u.voice = v;
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
-};
+$("speak").onclick = () => speakCurrent();
 $("copy").onclick = async () => { await navigator.clipboard.writeText($("th").textContent); status.textContent = "已复制"; setTimeout(() => status.textContent = "", 1500); };
 $("paste").onclick = async () => {
   if (!navigator.clipboard || !navigator.clipboard.readText) {
@@ -201,18 +228,22 @@ $("paste").onclick = async () => {
     input.focus();
     return;
   }
+  unlockSpeech();
+  let text = "";
   try {
-    const text = await navigator.clipboard.readText();
-    if (!text.trim()) { status.textContent = "剪贴板是空的"; input.focus(); return; }
-    input.value = text;
-    translate();
+    text = await navigator.clipboard.readText();
   } catch (e) {
+    cancelSpeech();
     status.textContent = "无法读取剪贴板，请长按输入框贴上";
     input.focus();
+    return;
   }
+  if (!text.trim()) { cancelSpeech(); status.textContent = "剪贴板是空的"; input.focus(); return; }
+  input.value = text;
+  await translate({ autoSpeak: true });
 };
 $("clear").onclick = () => { input.value = ""; show("", ""); status.textContent = ""; input.focus(); };
-$("go").onclick = translate;
+$("go").onclick = () => translate();
 input.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); translate(); } });
 
 setRate(rate); renderHist();
